@@ -17,5 +17,22 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "main": "contact.mjs",
+  "send_email": [
+    {
+      "name": "INQUIRIES",
+      "destination_address": "arav@anantasilicon.com"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "INQUIRY_LIMIT",
+      "namespace_id": "382756",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ]
 }
