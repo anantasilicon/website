@@ -882,7 +882,7 @@
   <dialog id="demoDialog" class="demo-dialog" aria-labelledby="demoDialogTitle" aria-describedby="demoSubtitle">
     <div class="demo-topline"><button type="button" class="demo-close" id="demoClose" aria-label="Close booking form">×</button></div>
     <div class="demo-content">
-      <div class="demo-title-column"><h2 id="demoDialogTitle">Less cloud spend.<br><em>More possibilities.</em></h2><p id="demoSubtitle">Request pilot access or book a demo. Complete the form to open a draft in your email app, or email <a href="mailto:arav@anantasilicon.com">arav@anantasilicon.com</a> directly.</p></div>
+      <div class="demo-title-column"><h2 id="demoDialogTitle">Less cloud spend.<br><em>More possibilities.</em></h2><p id="demoSubtitle">Request pilot access or book a demo. Send us your details here or email <a href="mailto:arav@anantasilicon.com">arav@anantasilicon.com</a> directly.</p></div>
       <form id="demoForm" class="demo-form" method="post" autocomplete="on">
         <div class="form-pair">
           <label><span class="field-caption">First name <b aria-hidden="true">*</b></span><input name="first_name" type="text" autocomplete="given-name" maxlength="80" required /></label>
@@ -891,9 +891,9 @@
         <label><span class="field-caption">Company name <b aria-hidden="true">*</b></span><input name="company" type="text" autocomplete="organization" maxlength="140" required /></label>
         <label><span class="field-caption">Work email <b aria-hidden="true">*</b></span><input name="email" type="email" autocomplete="email" maxlength="254" required /></label>
         <label>Anything we should know? <small>(optional)</small><textarea name="message" rows="3" maxlength="2500" placeholder="Your stack, your workload, or just say hello."></textarea></label>
-        <label class="consent-line"><input id="demoConsent" name="consent" value="yes" type="checkbox" required /><span>I agree to the <a href="/?legal=terms" data-legal="terms" class="legal-link">Terms of Use</a> and <a href="/?legal=privacy" data-legal="privacy" class="legal-link">Privacy Policy</a>.</span></label>
+        <label class="consent-line"><input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" hidden style="display:none"><input id="demoConsent" name="consent" value="yes" type="checkbox" required /><span>I agree to the <a href="/?legal=terms" data-legal="terms" class="legal-link">Terms of Use</a> and <a href="/?legal=privacy" data-legal="privacy" class="legal-link">Privacy Policy</a>.</span></label>
         <div id="demoStatus" class="demo-status" role="status" aria-live="polite"></div>
-        <button class="btn btn-primary demo-submit" id="demoSubmit" type="submit">Open email draft <span aria-hidden="true">↗</span></button>
+        <button class="btn btn-primary demo-submit" id="demoSubmit" type="submit">Send request <span aria-hidden="true">↗</span></button>
       </form>
     </div>
   </dialog>
@@ -960,18 +960,43 @@
         '', fields.get('message').trim()
       ].join('\r\n');
     }
-    demoForm.addEventListener('submit', e => {
+    demoForm.addEventListener('submit', async e => {
       e.preventDefault();
-      if (!demoForm.reportValidity()) return;
+      const send = document.getElementById('demoSubmit');
+      if (send.disabled || !demoForm.reportValidity()) return;
       const fields = new FormData(demoForm);
-      const message = inquiryText(fields);
-      const draft = 'mailto:' + pilotInbox + '?subject=' + encodeURIComponent(pilotSubject) + '&body=' + encodeURIComponent(message);
-      demoStatus.textContent = 'Send the draft in your email app to finish. If it did not open, copy your request and email ' + pilotInbox + '.';
-      if (draft.length > 1900) {
-        demoStatus.textContent = 'This request is too long for an email link. Copy it below and email it to ' + pilotInbox + '.';
-      } else {
-        window.location.href = draft;
+      demoStatus.classList.remove('success');
+      demoStatus.textContent = '';
+      send.disabled = true;
+      send.textContent = 'Sending…';
+      try {
+        const response = await fetch('/api/contact', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(Object.fromEntries(fields)),
+          signal: AbortSignal.timeout(20000)
+        });
+        if (response.ok && (await response.json()).ok === true) {
+          demoForm.reset();
+          demoStatus.classList.add('success');
+          demoStatus.textContent = 'Thanks! Your request was sent to Ananta Labs.';
+          return;
+        }
+        demoStatus.textContent = response.status === 429
+          ? 'Please wait a minute before trying again.'
+          : response.status === 400 ? 'Please check your contact details.' : 'We could not confirm delivery.';
+      } catch {
+        demoStatus.textContent = 'We could not confirm delivery.';
+      } finally {
+        send.disabled = false;
+        send.textContent = 'Send request ↗';
       }
+      const draft = document.createElement('a');
+      const body = encodeURIComponent(inquiryText(fields));
+      draft.href = 'mailto:' + pilotInbox + '?subject=' + encodeURIComponent(pilotSubject) + (body.length < 1750 ? '&body=' + body : '');
+      draft.textContent = 'Email us directly';
+      draft.style.textDecoration = 'underline';
+      demoStatus.append(' ',draft,' ');
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.className = 'btn btn-quiet';
